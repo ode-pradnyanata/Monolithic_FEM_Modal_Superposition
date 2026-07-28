@@ -99,7 +99,6 @@ end
         return H
     end
     i = x / (H/ny)
-    # return H-H/(1.75^i)
     return H-H/(2.5^i)
   end
   map(x) = VectorValue(x[1], f_y(x[2]))
@@ -479,49 +478,6 @@ end
 plotdir = datafile*"Plots/"
 isdir(plotdir) || mkpath(plotdir)
 
-# for i =1:nωₙ
-#   p = plot()
-#   # for i = 1:nωₙ
-#   A_mod_amp_re = real.(Added_mass_mod_amp_dry[:,i])
-#   A_mod_amp_im = imag.(Added_mass_mod_amp_dry[:,i]) * ω_range[i]
-#   M_mod_amp_re = real.(Mass_mod_amp_dry[:,i])
-#   S_mod_amp_re = real.(Secondary_Mass_mod_amp_dry[:,i])
-#   plot!(ω_range, A_mod_amp_re, label="Added Mass contribution", marker=(2))
-#   plot!(ω_range, A_mod_amp_im, label="Added Damping contribution", marker=(2))
-#   plot!(ω_range, M_mod_amp_re, label="Mass contribution - real part")
-#   plot!(ω_range, S_mod_amp_re, label="Mass contribution - Secondary")
-#   title!("Added Mass Contribution Dry Modes
-#   Mode $i")
-#   # ylims!(-0.4,2.2)
-#   # yticks!(-0.2:0.2:2.2)
-#   xlabel!("Wave frequency ω (rad/s)")
-#   ylabel!("Modal Mass Amplitude")
-#   display(p)
-#   savefig(p, plotdir*"AddedMassContribution_Dry_Mode$i.png")
-# end
-
-# for i =1:nωₙ
-#   p = plot()
-#   # for i = 1:nωₙ
-#   A_mod_amp_re = real.(Added_mass_mod_amp_wet[:,i])
-#   A_mod_amp_im = imag.(Added_mass_mod_amp_wet[:,i]) * ω_range[i]
-#   M_mod_amp_re = real.(Mass_mod_amp_wet[:,i])
-#   S_mod_amp_re = real.(Secondary_Mass_mod_amp_wet[:,i])
-#   plot!(ω_range, A_mod_amp_re, label="Added Mass contribution", marker=(2))
-#   plot!(ω_range, A_mod_amp_im, label="Added Damping contribution", marker=(2))
-#   plot!(ω_range, M_mod_amp_re, label="Mass contribution")
-#   plot!(ω_range, S_mod_amp_re, label="Mass contribution - Secondary")
-#   title!("Added Mass Contribution Wet Modes
-#   Mode $i")
-#   # ylims!(-0.4,2.2)
-#   # yticks!(-0.2:0.2:2.2)
-#   xlabel!("Wave frequency ω (rad/s)")
-#   ylabel!("Modal Mass Amplitude")
-#   display(p)
-#   savefig(p, plotdir*"AddedMassContribution_Wet_Mode$i.png")
-# end
-
-
 for i =1:nωₙ
   p = plot()
   A_mod_amp_re = real.(Added_mass_mod_amp_dry[:,i])
@@ -550,7 +506,6 @@ for i =1:nωₙ
   display(p)
   savefig(p, plotdir*"AddedMassContribution_Dry_Mode$i.png")
 end
-
 
 for i =1:nωₙ
   p = plot()

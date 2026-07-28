@@ -29,11 +29,6 @@ using DrWatson
 using DataFrames
 using CSV
 
-# using Parameters
-# using JLD2
-# using Roots
-# using Statistics
-
 # ======================================================================================================
 # INPUT PARAMETERS
 κ₀ = 0.01
@@ -124,6 +119,7 @@ Wet_solution = case_modal_analysis["dfWet"]
     frequency with higher resolution can be run later on
     Average added mass and force calculation per wave frequency ~ 8.8sec
 =#
+# ω_range = 0.5:0.1:9.0
 ω_range = (ceil(ω_range_wu)-1):0.1:(ceil(ω_range_wu)+1)
 phy_matrices = run_physical_matrices(case_beam, "~")
 

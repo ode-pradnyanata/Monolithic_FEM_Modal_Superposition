@@ -38,7 +38,6 @@ function run_convergence_L2(element_order)
   time_bin = zeros(n_mesh_size)
 
   for i = 1:(n_mesh_size)
-  # for i = 1:1
     # 1. Running the case for each mesh size
     time_init = @elapsed begin
       case = Beam_params(name="Convergence-Study-coarse-$element_order-$i", hₚ = hp, H=water_depth, Lb=beam_length, cλ=4,

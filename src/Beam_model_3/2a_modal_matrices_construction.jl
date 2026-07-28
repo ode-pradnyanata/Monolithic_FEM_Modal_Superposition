@@ -25,29 +25,12 @@ using DataFrames
 using Printf
 using Roots
 using JLD2
-# using Plots
-
-# using Parameters
-# using CSV
-# using Roots
-# using LinearAlgebra
 
 export run_physical_matrices, run_modal_matrices
-# export run_Modal, collect_results,  solve_dispersion, Modal_params, 
 
 # -------------------------------------------------------------
 #   1  --------------------------------------------------------
 # -------------------------------------------------------------
-
-
-# -------------------------------------------------------------
-#   2  --------------------------------------------------------
-# -------------------------------------------------------------
-
-# -------------------------------------------------------------
-#   4  --------------------------------------------------------
-# -------------------------------------------------------------
-
 ### The function is disabled for debuging, [FIXED] later
 # function run_physical_matrices(params::Beam_params, params_mod::Modal_params, case) 
 function run_physical_matrices(params::Beam_params, case) 
@@ -57,25 +40,15 @@ function run_physical_matrices(params::Beam_params, case)
   # @unpack name, vtk_output, H, ω_opt, k_opt, cλ, order, h, ny, Lb, hₚ, ρ₀,E, J, ε,  T₀,  kr, kr2, ks, ks2, v_pto = Beam_params(Lb=10, ω_opt=4.397, H=1.1, hₚ=0.038, name="Check", ε = 1e32, J = 0.0)        # for debugging
 
   # Fixed parameters
-  # Lb = 40                     # [Michele] plate length 
-  # E  = 103 * 1e6                # [C. Zhao] young modulus [Pa]
-  νₚ = 0.3                       # [C. Zhao] poisson ratio
+  νₚ = 0.3                       # poisson ratio
   G  =  E / (2*(1+νₚ))  
-  # EI = 6.9 * 10^4               # [Michele] flexural rigidity
-  EI = E * hₚ^3 / (12*(1-νₚ^2))   # [C. Zhao] flexural rigidity
-  C = ε * G * hₚ                 # [C. Zhao] shear rigidity - c⋅GA, → ∞ for EB beam theory
+  EI = E * hₚ^3 / (12*(1-νₚ^2))   # flexural rigidity
+  C = ε * G * hₚ                 # shear rigidity - c⋅GA, → ∞ for EB beam theory
   βc = 0.65                       # The first beam length ratio
-  # α = 0.249
    
   # Physics
   g = 9.81
-  ρw = 1000                     # [C. Zhao / Michele] water density
-  ρ_ratio = 4.5455             # ρw/ρ₀ (water/plate density)
-  # mass = 44.0                  # [Michele] plate mass (kg/m)
-  # ρ₀ = mass/hₚ                  # [Michele] plate density
-  # ρ₀ = ρw/ρ_ratio               # [C. Zhao] plate density
-  mass = hₚ * ρ₀             # [C. Zhao] plate mass (kg/m)
-  d₀ = mass / ρw
+  ρw = 1000                     # water density
   Dᵨ = EI/ρw
   Dᵨ_2= 1 * Dᵨ
   ksᵨ = ks / ρw                 # Mooring stiffness
@@ -89,8 +62,7 @@ function run_physical_matrices(params::Beam_params, case)
   k = k_opt
   λ = 2π / k
   ω = ω_opt
-  # κ₀ = 1.0                  # [Michele] wave amplitude
-  κ₀ = 0.01                  # [Zhao] wave amplitude  
+  κ₀ = 0.01                  # wave amplitude  
   κᵢₙ(x) = κ₀*exp(im*k*x[1])
   ϕᵢₙ(x) = -im*(κ₀*ω/k)*(cosh(k*x[2]) / sinh(k*H))*exp(im*k*x[1])
   vᵢₙ(x) = (κ₀*ω)*(cosh(k*x[2]) / sinh(k*H))*exp(im*k*x[1])
@@ -145,7 +117,6 @@ function run_physical_matrices(params::Beam_params, case)
         return H
     end
     i = x / (H/ny)
-    # return H-H/(1.75^i)
     return H-H/(2.5^i)
   end
   map(x) = VectorValue(x[1], f_y(x[2]))
@@ -336,15 +307,12 @@ function run_physical_matrices(params::Beam_params, case)
   
   # FE spaces
   reffe = ReferenceFE(lagrangian,Float64,order)
-  # reffeᵩ= ReferenceFE(lagrangian,VectorValue{1,Float64},order-1)
   V_Ω = TestFESpace(Ω, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
   V_Γκ = TestFESpace(Γκ, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
   V_Γη = TestFESpace(Γη, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
-  # V_Γηᵩ = TestFESpace(Γη, reffeᵩ, conformity=:H1, vector_type=Vector{ComplexF64})
   U_Ω = TrialFESpace(V_Ω)
   U_Γκ = TrialFESpace(V_Γκ)
   U_Γη = TrialFESpace(V_Γη)
-  # U_Γηᵩ = TrialFESpace(V_Γηᵩ)
 
   # X = MultiFieldFESpace([U_Ω, U_Γκ, U_Γη])
   # Y = MultiFieldFESpace([V_Ω, V_Γκ, V_Γη])
@@ -357,18 +325,9 @@ function run_physical_matrices(params::Beam_params, case)
   # ==============================================
   # STEP 1: MODAL ANALYSIS
   ## Weak form: Constant matrices
-
-  # From git repository
-  # --------------------Start--------------------
-  # ----------------------End---------------------
-
-
-  # ==============================================
-  # [Updated] formulation based on beam weak form  
   # --------------------Start--------------------
   println("[MSG] Weak formulation...")
   t0 = @elapsed begin
-  # m11(η,v) = ∫( m_ρ*v*η )dΓb
   m11(η,v) = ∫( (ρ₀*J/ρw + Dᵨ*ρ₀*hₚ/C) * (∇(v)⋅∇(η)))dΓb1 +    # _ * -ω^2 
              ∫( (ρ₀*hₚ/ρw + ρ₀*g*J/C) * (v*η))dΓb1 +
              ∫( (ρ₀*J/ρw + Dᵨ_2*ρ₀*hₚ/C) * (∇(v)⋅∇(η)))dΓb2 +    # _ * -ω^2 
@@ -427,8 +386,6 @@ function run_physical_matrices(params::Beam_params, case)
   αf = ( 1/g * (1-βₕ)/βₕ )
   kμ₂ᵢₙ(x) = μ₁ᵢₙ(x)
   kμ₂ₒᵤₜ(x) = μ₁ₒᵤₜ(x)
-  
-  # c22_tmp(ϕ,w) =  ∫( w * ϕ )dΓin + ∫( w * ϕ )dΓot
 
   k22(ϕ,w) = ∫( ∇(w)⋅∇(ϕ) )dΩ 
   k22f1(ϕ,w) = ∫( μ₁ᵢₙ*(αf*w)*∇ₙ(ϕ) )dΓd1 + ∫( μ₁ₒᵤₜ*(αf*w)*∇ₙ(ϕ) )dΓd2                # _ * (-im*ω)
@@ -442,10 +399,6 @@ function run_physical_matrices(params::Beam_params, case)
   c32f(ϕ,u)= ∫( βₕ*(u)*ϕ )dΓfs + ∫( βₕ*(u)*ϕ )dΓd1 + ∫( βₕ*(u)*ϕ )dΓd2                    # _ * (-im*ω)
   k33(κ,u) = ∫( βₕ*(u)*g*κ )dΓfs + ∫( βₕ*(u)*g*κ )dΓd1 + ∫( βₕ*(u)*g*κ )dΓd2  
   
-  # l1(v) = ∫( 0*v )dΓb1 + ∫( 0*v )dΓb2
-  # l2(w) = ∫( 0*w )dΩ
-  # l3(u) = ∫( 0*u )dΓκ
-
   fη(v) = ∫( 0*v )dΓb1 + ∫( 0*v )dΓb2
   fϕ(w) = ∫( w*vᵢₙ )dΓin - ∫( ηd*w - ∇ₙϕd*(αₕ*w) )dΓd1   
   fκ(u) = ∫( ∇ₙϕd*(u)*(1))dΓd1 
@@ -477,12 +430,6 @@ function run_physical_matrices(params::Beam_params, case)
   C32f= assemble_matrix( c32f, U_Ω, V_Γκ )
   K33 = assemble_matrix( k33, U_Γκ, V_Γκ ) 
 
-  # Fη = assemble_vector(fη, V_Γη)
-  # Fϕ = assemble_vector(fϕ, V_Ω)
-  # Fκ = assemble_vector(fκ, V_Γκ)
- 
-  # Eliminate η equation
-#   M22 = - C23 * (Matrix(K33) \ C32)
   end
   println("[MSG] Done Global matrices - computed time $(round(t1, digits=2)) sec")
   
@@ -523,7 +470,6 @@ function run_physical_matrices(params::Beam_params, case)
   println("[MSG] Done!")
   println("[MSG] Results saved to ", namefile)    
 
-  # return (physical_matrices)
 end  
 
 function run_freq_dependent_matrices(params::Beam_params, case, ω_evaluate) 
@@ -537,30 +483,19 @@ function run_freq_dependent_matrices(params::Beam_params, case, ω_evaluate)
     f(k) = ω^2 - g * k * tanh(k * H0)
     k_initial = ω^2 / g       # Initial guess for k - Deep water approximation plus small offset
     k_solution = find_zero(f, k_initial, Order2())
-    # return λ_sol
     return k_solution  
   end
 
   # Fixed parameters
-  # Lb = 40                     # [Michele] plate length 
-  # E  = 103 * 1e6                # [C. Zhao] young modulus [Pa]
-  νₚ = 0.3                       # [C. Zhao] poisson ratio
+  νₚ = 0.3                       # poisson ratio
   G  =  E / (2*(1+νₚ))  
-  # EI = 6.9 * 10^4               # [Michele] flexural rigidity
-  EI = E * hₚ^3 / (12*(1-νₚ^2))   # [C. Zhao] flexural rigidity
-  C = ε * G * hₚ                 # [C. Zhao] shear rigidity - c⋅GA, → ∞ for EB beam theory
+  EI = E * hₚ^3 / (12*(1-νₚ^2))   # flexural rigidity
+  C = ε * G * hₚ                 # shear rigidity - c⋅GA, → ∞ for EB beam theory
   βc = 0.65                       # The first beam length ratio
-  # α = 0.249
    
   # Physics
   g = 9.81
-  ρw = 1000                     # [C. Zhao / Michele] water density
-  ρ_ratio = 4.5455             # ρw/ρ₀ (water/plate density)
-  # mass = 44.0                  # [Michele] plate mass (kg/m)
-  # ρ₀ = mass/hₚ                  # [Michele] plate density
-  # ρ₀ = ρw/ρ_ratio               # [C. Zhao] plate density
-  mass = hₚ * ρ₀             # [C. Zhao] plate mass (kg/m)
-  d₀ = mass / ρw
+  ρw = 1000                     # water density
   Dᵨ = EI/ρw
   ksᵨ = ks / ρw                 # Mooring stiffness
   ks2ᵨ = ks2 / ρw 
@@ -591,8 +526,7 @@ function run_freq_dependent_matrices(params::Beam_params, case, ω_evaluate)
   k = solve_dispersion(H, ω_evaluate)
   λ = 2π / k
   ω = ω_evaluate
-  # κ₀ = 1.0                  # [Michele] wave amplitude
-  κ₀ = 0.01                  # [Zhao] wave amplitude  
+  κ₀ = 0.01                  # wave amplitude  
   κᵢₙ(x) = κ₀*exp(im*k*x[1])
   ϕᵢₙ(x) = -im*(κ₀*ω/k)*(cosh(k*x[2]) / sinh(k*H))*exp(im*k*x[1])
   vᵢₙ(x) = (κ₀*ω)*(cosh(k*x[2]) / sinh(k*H))*exp(im*k*x[1])
@@ -621,7 +555,6 @@ function run_freq_dependent_matrices(params::Beam_params, case, ω_evaluate)
         return H
     end
     i = x / (H/ny)
-    # return H-H/(1.75^i)
     return H-H/(2.5^i)
   end
   map(x) = VectorValue(x[1], f_y(x[2]))
@@ -869,20 +802,15 @@ function run_freq_dependent_matrices(params::Beam_params, case, ω_evaluate)
     k = k_wave
     println("[MSG] Caclulating added mass for wave with ω = ", ω)
     
-    # Faster implementation : 0.5s per call
     α = ComplexF64(-im*ω)
-    # β = ComplexF64(-im*k)
     β = ComplexF64(k)
-
-    # Mϕ = (α .* M22) .+ (β .* C22_tmp) .+ K22
-    # M22 = - (C23 + α.*C23f) * (Matrix(K33 + α.*K33f) \ (C32 + α.*C32f))
+  
     C23_total = α.*C23f .+ β.*C23k
     C32_total = C32 + α.*C32f
     M22 = - (C23_total) * ( Matrix(K33) \ (C32_total))
     K22_total = K22 + α.*K22f1 + (α^2).*K22f2
     C12_total = C12 + (α^2) .* C12f2
 
-    # Mϕ = (α .* M22) .+ K22
     Mϕ = M22 .+ K22_total
     Sol = C12_total * (Mϕ \ Matrix(C21))
 
@@ -950,19 +878,14 @@ t5 = @elapsed begin
   M11, S11, K11w, A_ω, Ftot = run_freq_dependent_matrices(params, case, ω_evaluate) end
   println("[MSG] Done Added Mass - computed time $(round(t4, digits=2)) sec") 
 
-  #   case = "DRY"
   if case == "DRY"
     Φ = Φd
-    # Φ_sorted = V_Dry_sorted
-    # K_mat = K11Dry
     K_mat = K11w                 # use wet stiffness to keep the full weak formulation
   elseif case == "WET"
     Φ = Φw
-    # Φ_sorted = V_Wet_sorted
     K_mat = K11w
   elseif case == "WARMUP"       # Use dry mode for warmup
     Φ = Φd
-    # Φ_sorted = V_Dry_sorted
     K_mat = K11w
   end
 
@@ -990,141 +913,11 @@ end
 
 end
   
-
+# #
+# [FUNCTION TEST]
 # warmup_beam = Beam_params(name=case_name, Lb=10, ω_opt=8.976, H=1.1, hₚ=0.038, order=2, h=0.5)
 # warmup_modal = Modal_params(αRelax=0.8, nωₙ=15)
 # ω_eval = warmup_beam.ω_opt
 
 # run_physical_matrices(warmup_beam, "WARMUP")
 # run_modal_matrices(warmup_beam, "WARMUP", ω_eval)
-
-# ================================================================================================
-# ================================================================================================
-# ================================================================================================
-# CONSTRUCT THE FE SPACES BASED ON THIS PARAMETER - USE LOW FREQUENCY FOR THE DAMPING 
-# OR TRY TO RUN SEGMENTEDLY
-
-# case_name = "Case_1_update"
-# case_beam = Beam_params(name=case_name, Lb=10, ω_opt=8.976, H=1.1, hₚ=0.038, order=4, h=0.2)
-# case_modal = Modal_params(αRelax=0.8, nωₙ=15)
-# nωₙ = case_modal.nωₙ
-
-# t0 = @elapsed begin
-#   PhyMatrices = run_physical_matrices(case_beam)
-# end
-# println("[MSG] Done Physical matrix assembly (Frequency independent) 
-#       computed time $(round(t0, digits=2)) sec")
-
-
-# CALCULATING ADDED MASS, ADDED DAMPING (FREQ DEPENDENT)
-# CALCULATING FORCES (FREQ DEPENDENT)
-# EXTRACTING MODAL MATRICES
-# ω_range = 9:0.1:9.2
-
-# for ω_eval in ω_range
-#   t5 = @elapsed begin run_modal_matrices(case_beam, "DRY", ω_eval) end
-#   println("[MSG] Done Modal matrices for ω = $ω_eval rad/sec 
-#       total computed time $(round(t5, digits=2)) sec
-#       ") 
-# end  
-
-# #
-  # name = params       
-#   case = "DRY"
-#   datafile = "data/$name/" 
-#   isdir(datafile) || mkpath(datafile)
-
-#   # CHECK LATER - USED THE SAME DATADIR AS THE FILE NAME
-#   # CALCULATING
-# @elapsed begin
-#   name = case_beam.name
-#   freq = 8.976
-#   path_modes = datadir(name)
-
-#   function select_modal_file(freq, path_modes, case)
-#     for digits in (3, 2, 1, 0)
-#       freq_r = round(freq, digits=digits)
-#       candidate = "Modal Matrices "*case*"/"*name*"_Modal_Mat_f$(@sprintf("%.3f", freq_r)).jld2"
-#       if isfile(joinpath(path_modes, candidate))
-#         println(
-#         "[MSG] Modal matrices selection
-#         Input frequency = $freq rad/sec
-#         Available frequency = $freq_r rad/sec")
-#         return candidate, freq_r
-#       elseif digits == 0
-#         error("Run the modal matrices for freq = $(@sprintf("%.3f", freq)) rad/sec")
-#       end
-#     end
-#   end
-#   file_modes, freq_selected = select_modal_file(freq, path_modes, case)
-#   println("[MSG] Extract modal matrices for ω = $freq_selected rad/sec")
-#   matrices = load(joinpath(path_modes, file_modes))
-#   Mmod = matrices["M_mod"]
-#   Amod = matrices["A_mod"]
-#   Smod = matrices["S_mod"]
-#   Kmod = matrices["K_mod"]
-#   Fmod = matrices["F_mod"]
-#   Aᵣ_mod = real.(Amod) 
-#   Aᵢ_mod = imag.(Amod)
-#   println("[MSG] Extract mode shapes")
-#   path_modes = datadir(name)
-#   file_modes = name*"_modesdata"*".jld2"
-#   isfile(joinpath(path_modes, file_modes)) || error("File is not available, construct modal matrices first!")    
-#   obj = load(joinpath(path_modes, file_modes))
-#   df = DataFrame(obj)
-#   if case == "DRY"
-#     Φ_sort = hcat(df.V_sort_dry[1][:,1]...)
-#   elseif case == "WET"
-#     Φ_sort = hcat(df.V_sort_wet[1][:,1]...)
-#   elseif case == "WARMUP"       # Use dry mode for warmup
-#     Φ_sort = hcat(df.V_sort_dry[1][:,1]...)
-#   end
-#   x_modes = range(1, Int(size(Φ_sort[:,1])[1]), step=1)
-#   nx_modeshape = length(x_modes)
-
-#   println("[MSG] Calculating modal amplitude p ...")
-#   op =  (-freq^2).*(Mmod + Aᵣ_mod + im.*Aᵢ_mod) + Kmod + (freq^4).*Smod
-#   p_amplitudes = op \ Fmod
-#   nmodes = 1:1:15
-  
-#   println("[MSG] Calculating deflection for all modes ...")
-#   η_modes = zeros(ComplexF64, nx_modeshape, nωₙ)
-#   for i = 1:nωₙ
-#     η_modes[:,i] = p_amplitudes[i] .* Φ_sort[:,i]
-#   end
-#   η_vect =  collect(eachcol(η_modes))
-#   println("[MSG] Done!")
-# end
-
-# xs_mat_dry = 0:10/200:10
-# Karperaki_5b_38 = DataFrame(CSV.File(datadir("Ref_data/Karperaki","Karperaki_w3_38.csv"); header=false))
-# Zhao_5b_38 = DataFrame(CSV.File(datadir("Ref_data/Zhao (2008)","Zhao_fig5c_tp=0.038.csv"); header=false))
-# x_karperaki = Karperaki_5b_38[:,1]
-# η_karperaki = Karperaki_5b_38[:,2]
-# x_zhao = Zhao_5b_38[:,1]
-# η_zhao = Zhao_5b_38[:,2]
-# κ₀ = 0.01
-
-# for i = 1:nωₙ
-#     n_modes = i
-#     η_sum_dry = sum(η_vect[1:n_modes])
-#     # η_sum_wet = sum(η_modes_mat_wet[1:n_modes])
-#     p = plot(x_zhao, η_zhao, label="Zhao", line=(:blue, :dash, 2))
-#     plot!(x_karperaki, η_karperaki, label="Karperaki", line=(:green, 2), marker=(:green,:circle,3))
-#     # plot!(xs_full_int, η_full_int , label="ηₕ - full solution", line=(:red, :dashdot, 3))
-#     plot!(xs_mat_dry, abs.(η_sum_dry)./κ₀, label="ηₕ from dry superposition", line=(:black, :solid, 4))
-#     # plot!(xs_mat_wet, abs.(η_sum_wet)./κ₀, label="ηₕ from wet superposition", line=(:gray, :solid, 4))
-#     xlabel!("x")
-#     ylabel!("|η|/κ₀")
-#     title!("Surface elevation with $n_modes modes contribution
-#     Matrix method")
-#     ylims!(0,1.5)
-#     display(p)
-#     # savefig(FIGSfile*"Superposition_MAT_$(lpad(n_modes, 3, '0')).png")
-# end
-
-
-
-
-
-

@@ -16,10 +16,7 @@ using DataFrames
 using CSV
 using Roots
 
-# using Gridap.Algebra
-# using LinearAlgebra
 export run_hydroelastic_beam
-# collect_results, 
 
 function run_hydroelastic_beam(params::Beam_params) 
   # Unpack input parameters
@@ -28,25 +25,16 @@ function run_hydroelastic_beam(params::Beam_params)
   # @unpack name, vtk_output, H, ω_opt, k_opt, cλ, order, h, ny, Lb, hₚ, ρ₀,E, J, ε,  T₀,  kr, kr2, ks, ks2, v_pto = Beam_params(Lb=10, ω_opt=4.397, H=1.1, hₚ=0.038, name="Mindlin_Check", ε = 1e32, J = 0.0)        # for debugging
 
   # Fixed parameters
-  # Lb = 40                     # [Michele] plate length 
-  # E  = 103 * 1e6                # [C. Zhao] young modulus [Pa]
-  νₚ = 0.3                       # [C. Zhao] poisson ratio
+  νₚ = 0.3                       # poisson ratio
   G  =  E / (2*(1+νₚ))           
-  # EI = 6.9 * 10^4               # [Michele] flexural rigidity
-  EI = E * hₚ^3 / (12*(1-νₚ^2))   # [C. Zhao] flexural rigidity
-  C = ε * G * hₚ                 # [C. Zhao] shear rigidity - c⋅GA, → ∞ for EB beam theory
+  EI = E * hₚ^3 / (12*(1-νₚ^2))   # flexural rigidity
+  C = ε * G * hₚ                 # shear rigidity - c⋅GA, → ∞ for EB beam theory
   β = 0.2
   α = 0.249
    
   # Physics
   g = 9.81
-  ρw = 1000                     # [C. Zhao / Michele] water density
-  ρ_ratio = 4.5455             # ρw/ρ₀ (water/plate density)
-  # mass = 44.0                  # [Michele] plate mass (kg/m)
-  # ρ₀ = mass/hₚ                  # [Michele] plate density
-  # ρ₀ = ρw/ρ_ratio               # [C. Zhao] plate density
-  mass = hₚ * ρ₀             # [C. Zhao] plate mass (kg/m)
-  d₀ = mass / ρw
+  ρw = 1000                     # water density
   Dᵨ = EI/ρw
   ksᵨ = ks / ρw                 # Mooring stiffness
   ks2ᵨ = ks2 / ρw 
@@ -59,8 +47,7 @@ function run_hydroelastic_beam(params::Beam_params)
   k = k_opt
   λ = 2π / k
   ω = ω_opt
-  # κ₀ = 1.0                  # [Michele] wave amplitude
-  κ₀ = 0.01                  # [Zhao] wave amplitude
+  κ₀ = 0.01                  # wave amplitude
   κᵢₙ(x) = κ₀*exp(im*k*x[1])
   ϕᵢₙ(x) = -im*(κ₀*ω/k)*(cosh(k*x[2]) / sinh(k*H))*exp(im*k*x[1])
   vᵢₙ(x) = (κ₀*ω)*(cosh(k*x[2]) / sinh(k*H))*exp(im*k*x[1])
@@ -174,8 +161,8 @@ function run_hydroelastic_beam(params::Beam_params)
   Γb_to_Γ = findall(Γb_to_Γ_mask)
   Γd1_to_Γ = findall(Γd1_to_Γ_mask)
   Γd2_to_Γ = findall(Γd2_to_Γ_mask) 
-  Γf_to_Γ = findall(!,Γb_to_Γ_mask .| Γd1_to_Γ_mask .| Γd2_to_Γ_mask)     #[CHECK!]
-#   Γf_to_Γ = findall(!,Γb_to_Γ_mask .| Γd1_to_Γ_mask) #.| Γd2_to_Γ_mask)
+  Γf_to_Γ = findall(!,Γb_to_Γ_mask .| Γd1_to_Γ_mask .| Γd2_to_Γ_mask)     
+  # Γf_to_Γ = findall(!,Γb_to_Γ_mask .| Γd1_to_Γ_mask) #.| Γd2_to_Γ_mask)
   Γη_to_Γ = findall(Γb_to_Γ_mask)
   Γκ_to_Γ = findall(!,Γb_to_Γ_mask)
   Γb = Triangulation(Γ,Γb_to_Γ)
@@ -270,15 +257,12 @@ function run_hydroelastic_beam(params::Beam_params)
 
   # FE spaces
   reffe = ReferenceFE(lagrangian,Float64,order)
-  reffeᵩ= ReferenceFE(lagrangian,VectorValue{1,Float64},order-1)
   V_Ω = TestFESpace(Ω, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
   V_Γκ = TestFESpace(Γκ, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
   V_Γη = TestFESpace(Γη, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
-  V_Γηᵩ = TestFESpace(Γη, reffeᵩ, conformity=:H1, vector_type=Vector{ComplexF64})
   U_Ω = TrialFESpace(V_Ω)
   U_Γκ = TrialFESpace(V_Γκ)
   U_Γη = TrialFESpace(V_Γη)
-  U_Γηᵩ = TrialFESpace(V_Γηᵩ)
 
   X = MultiFieldFESpace([U_Ω, U_Γκ, U_Γη])
   Y = MultiFieldFESpace([V_Ω, V_Γκ, V_Γη])
@@ -303,18 +287,6 @@ function run_hydroelastic_beam(params::Beam_params)
   ∇ₓ(ϕ) = ∇(ϕ)⋅VectorValue(1.0,0.0)
   # ==============================================
 
-  # a((ϕ,κ,η),(w,u,v)) =      ∫(  ∇(w)⋅∇(ϕ) )dΩ   +
-  #   ∫(  βₕ*(u + αₕ*w)*(g*κ - im*ω*ϕ) + im*ω*w*κ )dΓfs   +
-  #   ∫(  βₕ*(u + αₕ*w)*(g*κ - im*ω*ϕ) + im*ω*w*κ - μ₂ᵢₙ*κ*w + μ₁ᵢₙ*∇ₙ(ϕ)*(u + αₕ*w) )dΓd1 +
-  #   ∫(  βₕ*(u + αₕ*w)*(g*κ - im*ω*ϕ) + im*ω*w*κ - μ₂ₒᵤₜ*κ*w + μ₁ₒᵤₜ*∇ₙ(ϕ)*(u + αₕ*w) )dΓd2 +
-  #   # ∫( -w*im*k*ϕ )dΓot +
-  #   ∫(  ( v*((-ω^2*d₀ + g)*η - im*ω*ϕ) + Dᵨ*Δ(v)*Δ(η) ) +  im*ω*w*η  )dΓb  +
-  #   ∫(  Dᵨ * ( - jump(∇(v)⋅nΛb) * mean(Δ(η)) - mean(Δ(v)) * jump(∇(η)⋅nΛb) + γ*( jump(∇(v)⋅nΛb) * jump(∇(η)⋅nΛb) ) ) )dΛb 
-  # l((w, u, v)) = ∫( w*vᵢₙ )dΓin - ∫( ηd*w - ∇ₙϕd*(u + αₕ*w) )dΓd1
-          
-  # ~
-  # ---------------------End----------------------
-
   a((ϕ,κ,η),(w,u,v)) = (∫(  ∇(w)⋅∇(ϕ) )dΩ   +
     ∫(  βₕ*(u + αₕ*w)*(g*κ - im*ω*ϕ) + im*ω*w*κ )dΓfs   +
     ∫(  βₕ*(u + αₕ*w)*(g*κ - im*ω*ϕ) + im*ω*w*κ - μ₂ᵢₙ*κ*w + μ₁ᵢₙ*∇ₙ(ϕ)*(u + αₕ*w) )dΓd1 +
@@ -328,10 +300,6 @@ function run_hydroelastic_beam(params::Beam_params)
 
   println("[MSG] Constructing the FE operator for hydroelastic problem...")  
   op = AffineFEOperator(a, l, X, Y)
-  # mat_op = get_matrix(op)
-  # println("[MSG] FE operator matrix constructed. Size: ", size(mat_op))
-  # vec_op = get_vector(op)
-  # println("[MSG] FE operator vector (RHS) constructed. Size: ", length(vec_op))
 
   println("[MSG] Solving problem...")  
   (ϕₕ,κₕ,ηₕ) = Gridap.solve(op)
@@ -378,8 +346,6 @@ function run_hydroelastic_beam(params::Beam_params)
     :η_real     => η_rel_xs_real,
     :η_imag     => η_rel_xs_imag,
     :η_abs      => η_rel_xs
-    # :mat_op     => mat_op,
-    # :vec_op     => vec_op
    )
   save(datafile*name*"_full_solution.jld2", data_full_solution)
 
@@ -390,31 +356,3 @@ end
 
 end
 
-##
-# case_beam = Beam_params(Lb=10, ω_opt=4.397, H=1.1, hₚ=0.038)
-# case1_superposition = run_modal_superposition(case_beam) 
-
-# η_modes = case1_superposition[:η_mode_vals]   # Vector{Vector{ComplexF64}}, one per mode
-# p_sol = case1_superposition[:p]
-# xs    = case1_superposition[:xs]
-# κ₀ = 1.0 
-# # Sum over chosen number of modes — change n_modes to truncate
-# for i = 1:1
-#     n_modes = 6
-#     η_sum = sum(η_modes[1:n_modes])
-#     p = plot(xs, abs.(η_sum)./κ₀ , label="ηₕ from superposition", xlabel="x", ylabel="ηₕ(x, H)", title="Surface elevation at the beam location")
-#     ylims!(0,1.5)
-#     display(p)
-# end
-# plot()
-
-
-# path_modes = datadir(name) 
-# filename = (path_modes*"/$name"*"_superposition.jld2")
-  
-# η_sol = case1_superposition[:ηₕ]
-# p_sol = case1_superposition[:pₕ]
-# Φ_sol = case1_superposition[:Φ]
-
-# x = range(0, 10, length=201)
-# plot(x, real(η_dofs), label="ηₕ from superposition", xlabel="x", ylabel="ηₕ(x, H)", title="Surface elevation at the beam location")

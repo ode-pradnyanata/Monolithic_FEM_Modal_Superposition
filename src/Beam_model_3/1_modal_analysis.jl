@@ -26,27 +26,11 @@ using Roots
 using LinearAlgebra
 using DrWatson
 
-# using JLD2
-# using CSV
-
-
 export run_modal_analysis
-# export run_Modal, collect_results, solve_dispersion,
 
 # -------------------------------------------------------------
 #   1  --------------------------------------------------------
 # -------------------------------------------------------------
-
-
-# -------------------------------------------------------------
-#   2  --------------------------------------------------------
-# -------------------------------------------------------------
-
-
-# -------------------------------------------------------------
-#   4  --------------------------------------------------------
-# -------------------------------------------------------------
-
 ### The function is disabled for debuging, [FIXED] later
 function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case) 
   # Unpack input parameters
@@ -65,25 +49,15 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
   end
 
   # Fixed parameters
-  # Lb = 40                     # [Michele] plate length 
-  # E  = 103 * 1e6                # [C. Zhao] young modulus [Pa]
-  νₚ = 0.3                       # [C. Zhao] poisson ratio
+  νₚ = 0.3                       # poisson ratio
   G  =  E / (2*(1+νₚ))  
-  # EI = 6.9 * 10^4               # [Michele] flexural rigidity
-  EI = E * hₚ^3 / (12*(1-νₚ^2))   # [C. Zhao] flexural rigidity
-  C = ε * G * hₚ                 # [C. Zhao] shear rigidity - c⋅GA, → ∞ for EB beam theory
+  EI = E * hₚ^3 / (12*(1-νₚ^2))   # flexural rigidity
+  C = ε * G * hₚ                 # shear rigidity - c⋅GA, → ∞ for EB beam theory
   βc = 0.65                       # The first beam length ratio
-  # α = 0.249
    
   # Physics
   g = 9.81
-  ρw = 1000                     # [C. Zhao / Michele] water density
-  ρ_ratio = 4.5455             # ρw/ρ₀ (water/plate density)
-  # mass = 44.0                  # [Michele] plate mass (kg/m)
-  # ρ₀ = mass/hₚ                  # [Michele] plate density
-  # ρ₀ = ρw/ρ_ratio               # [C. Zhao] plate density
-  mass = hₚ * ρ₀             # [C. Zhao] plate mass (kg/m)
-  d₀ = mass / ρw
+  ρw = 1000                     # water density
   Dᵨ = EI/ρw
   Dᵨ_2= 1 * Dᵨ
   ksᵨ = ks / ρw                 # Mooring stiffness
@@ -97,8 +71,7 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
   k = k_opt
   λ = 2π / k
   ω = ω_opt
-  # κ₀ = 1.0                  # [Michele] wave amplitude
-  κ₀ = 0.01                  # [Zhao] wave amplitude  
+  κ₀ = 0.01                  # wave amplitude  
   κᵢₙ(x) = κ₀*exp(im*k*x[1])
   ϕᵢₙ(x) = -im*(κ₀*ω/k)*(cosh(k*x[2]) / sinh(k*H))*exp(im*k*x[1])
   vᵢₙ(x) = (κ₀*ω)*(cosh(k*x[2]) / sinh(k*H))*exp(im*k*x[1])
@@ -130,7 +103,6 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
   xbⱼ₂ = round(xb₀ + 2*segment_length, digits = 1, base = Int(1/h))
   =#
 
-
   # Numerics constants
   nx_total = Int(ceil(LΩ/h))   # recompute nx_total based on h
   γ = 1.0*order*(order-1)/h
@@ -154,7 +126,6 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
         return H
     end
     i = x / (H/ny)
-    # return H-H/(1.75^i)
     return H-H/(2.5^i)
   end
   map(x) = VectorValue(x[1], f_y(x[2]))
@@ -344,15 +315,12 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
 
   # FE spaces
   reffe = ReferenceFE(lagrangian,Float64,order)
-  # reffeᵩ= ReferenceFE(lagrangian,VectorValue{1,Float64},order-1)
   V_Ω = TestFESpace(Ω, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
   V_Γκ = TestFESpace(Γκ, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
   V_Γη = TestFESpace(Γη, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
-  # V_Γηᵩ = TestFESpace(Γη, reffeᵩ, conformity=:H1, vector_type=Vector{ComplexF64})
   U_Ω = TrialFESpace(V_Ω)
   U_Γκ = TrialFESpace(V_Γκ)
   U_Γη = TrialFESpace(V_Γη)
-  # U_Γηᵩ = TrialFESpace(V_Γηᵩ)
 
   # X = MultiFieldFESpace([U_Ω, U_Γκ, U_Γη])
   # Y = MultiFieldFESpace([V_Ω, V_Γκ, V_Γη])
@@ -377,12 +345,9 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
   # ==============================================
   # STEP 1: MODAL ANALYSIS
   ## Weak form: Constant matrices
-
-  # From git repository
   # --------------------Start--------------------
   println("[MSG] Weak formulation...")
   t0 = @elapsed begin
-  # m11(η,v) = ∫( m_ρ*v*η )dΓb
   m11(η,v) = ∫( (ρ₀*J/ρw + Dᵨ*ρ₀*hₚ/C) * (∇(v)⋅∇(η)))dΓb1 +    # _ * -ω^2 
              ∫( (ρ₀*hₚ/ρw + ρ₀*g*J/C) * (v*η))dΓb1 +
              ∫( (ρ₀*J/ρw + Dᵨ_2*ρ₀*hₚ/C) * (∇(v)⋅∇(η)))dΓb2 +    # _ * -ω^2 
@@ -423,17 +388,13 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
   
   k22(ϕ,w) = ∫( ∇(w)⋅∇(ϕ) )dΩ
   c22_tmp(ϕ,w) =  ∫( w * ϕ )dΓin + ∫( w * ϕ )dΓot
-  # c23(κ,w) = ∫( -w*κ )dΓfs 
-  # c32(ϕ,u) = ∫( u*ϕ )dΓfs 
   c23(κ,w) = ∫( -w*κ )dΓκ 
   c32(ϕ,u) = ∫( u*ϕ )dΓκ 
 
-  # k33(κ,u) = ∫( u*g*κ )dΓfs  
   k33(κ,u) = ∫( u*g*κ )dΓκ
   
   l1(v) = ∫( 0*v )dΓb1 + ∫( 0*v )dΓb2
   l2(w) = ∫( 0*w )dΩ
-  # l3(u) = ∫( 0*u )dΓfs 
   l3(u) = ∫( 0*u )dΓκ
   end
   println("[MSG] Done weak form - computed time $(round(t0, digits=2)) sec")
@@ -460,105 +421,6 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
   end
   println("[MSG] Done Global matrices - computed time $(round(t1, digits=2)) sec")
 
-  # ----------------------End---------------------
-
-# #
-  # ==============================================
-  # [Updated] formulation based on beam weak form  
-  # --------------------Start--------------------
-#   println("[MSG] Weak formulation...")
-#   t0 = @elapsed begin
-#   # m11(η,v) = ∫( m_ρ*v*η )dΓb
-#   m11(η,v) = ∫( d₀*v*η )dΓb
-#   k11(η,v) = ∫( v*g*η + Dᵨ*Δ(v)*Δ(η) )dΓb +
-#              ∫( Dᵨ * (-jump(∇(v)⋅nΛb)*mean(Δ(η)) - mean(Δ(v))*jump(∇(η)⋅nΛb) + 
-#                 γ*( jump(∇(v)⋅nΛb) * jump(∇(η)⋅nΛb) )))dΛb
-#   k11Dry(η,v) = ∫( Dᵨ*Δ(v)*Δ(η) )dΓb +
-#                 ∫( Dᵨ * (-jump(∇(v)⋅nΛb)*mean(Δ(η)) - mean(Δ(v))*jump(∇(η)⋅nΛb) + 
-#                    γ*( jump(∇(v)⋅nΛb) * jump(∇(η)⋅nΛb) )))dΛb
-#   c12(ϕ,v) = ∫( v*ϕ )dΓb
-
-#   #=
-#     αₕ = -im*ω/g * (1-βₕ)/βₕ
-#     αf = 1/g * (1-βₕ)/βₕ
-
-#     μ₂ᵢₙ(x) = μ₁ᵢₙ(x)*k
-#     μ₂ₒᵤₜ(x) = μ₁ₒᵤₜ(x)*k
-#     kμ₂ᵢₙ(x) = μ₁ᵢₙ(x)
-#     kμ₂ₒᵤₜ(x) = μ₁ₒᵤₜ(x)
-    
-
-#     xXXf -> function of wave frequency ω ( divided by -im*ω )
-#     xXXk -> function of wave number k
-#     These are separated for non-linear eigenvalue analysis
-#     ~ ONLY FOR MODAL ANALYSIS ~ 
-#   =#
-
-#   # Overwriting the coefficient to eliminate wave frequency ω and number k
-#   αf = ( 1/g * (1-βₕ)/βₕ )
-#   kμ₂ᵢₙ(x) = μ₁ᵢₙ(x)
-#   kμ₂ₒᵤₜ(x) = μ₁ₒᵤₜ(x)
-  
-#   # c22_tmp(ϕ,w) =  ∫( w * ϕ )dΓin + ∫( w * ϕ )dΓot
-#   c21(η,w) = ∫( w*η )dΓb
-#   k22(ϕ,w) = ∫( ∇(w)⋅∇(ϕ) )dΩ 
-#   k22f1(ϕ,w) = ∫( μ₁ᵢₙ*(αf*w)*∇ₙ(ϕ) )dΓd1 + ∫( μ₁ₒᵤₜ*(αf*w)*∇ₙ(ϕ) )dΓd2            # _ * (-im*ω)
-#   k22f2(ϕ,w) = ∫( βₕ*(αf*w)*ϕ )dΓfs + ∫( βₕ*(αf*w)*ϕ )dΓd1 + ∫( βₕ*(αf*w)*ϕ )dΓd2  # _ * (-im*ω)²
-             
-#   c23f(κ,w) = ∫( (-1)*w*κ )dΓfs + ∫( (-1)*w*κ )dΓd1 + ∫( (-1)*w*κ )dΓd2 +
-#               ∫( βₕ*(αf*w)*g*κ)dΓfs + ∫( βₕ*(αf*w)*g*κ )dΓd1 + ∫( βₕ*(αf*w)*g*κ )dΓd2
-#   c23k(κ,w) =  ∫( kμ₂ᵢₙ*w*κ*(-1) )dΓd1 + ∫( kμ₂ₒᵤₜ*w*κ*(-1) )dΓd2
-
-#   c32(ϕ,u) = ∫( μ₁ᵢₙ*(u)*∇ₙ(ϕ) )dΓd1 + ∫( μ₁ₒᵤₜ*(u)*∇ₙ(ϕ) )dΓd2 
-#   c32f(ϕ,u)= ∫( βₕ*(u)*ϕ )dΓfs + ∫( βₕ*(u)*ϕ )dΓd1 + ∫( βₕ*(u)*ϕ )dΓd2  
-#   k33(κ,u) = ∫( βₕ*(u)*g*κ )dΓfs + ∫( βₕ*(u)*g*κ )dΓd1 + ∫( βₕ*(u)*g*κ )dΓd2  
-  
-#   l1(v) = ∫( 0*v )dΓb
-#   l2(w) = ∫( 0*w )dΩ
-#   # l3(u) = ∫( 0*u )dΓfs 
-#   l3(u) = ∫( 0*u )dΓκ
-
-#   end
-
-#   println("[MSG] Done weak form - computed time $(round(t0, digits=2)) sec")
-#   println("[MSG] Matrices assembly...")
-#   t1 = @elapsed begin
-
-#   # M11 = get_matrix(AffineFEOperator( m11, l1, U_Γη, V_Γη ))
-#   # K11 = get_matrix(AffineFEOperator( k11, l1, U_Γη, V_Γη ))
-#   # K11Dry = get_matrix(AffineFEOperator( k11Dry, l1, U_Γη, V_Γη ))  
-#   # C12 = get_matrix(AffineFEOperator( c12, l1, U_Ω, V_Γη ))
-
-#   # C21 = get_matrix(AffineFEOperator( c21, l2, U_Γη, V_Ω ))
-#   # K22 = get_matrix(AffineFEOperator( k22, l2, U_Ω, V_Ω ))
-#   # K22f= get_matrix(AffineFEOperator( k22f, l2, U_Ω, V_Ω ))
-#   # C23 = get_matrix(AffineFEOperator( c23, l2, U_Γκ, V_Ω ))
-#   # C23f= get_matrix(AffineFEOperator( c23f, l2, U_Γκ, V_Ω ))
-
-#   # C32 = get_matrix(AffineFEOperator( c32, l3, U_Ω, V_Γκ ))
-#   # C32f= get_matrix(AffineFEOperator( c32f, l3, U_Ω, V_Γκ ))
-#   # K33 = get_matrix(AffineFEOperator( k33, l3, U_Γκ, V_Γκ ))  
-
-#   M11 = assemble_matrix( m11, U_Γη, V_Γη )
-#   K11 = assemble_matrix( k11, U_Γη, V_Γη )
-#   K11Dry = assemble_matrix( k11Dry, U_Γη, V_Γη )  
-#   C12 = assemble_matrix( c12, U_Ω, V_Γη )
-
-#   C21  = assemble_matrix( c21, U_Γη, V_Ω )
-#   K22  = assemble_matrix( k22, U_Ω, V_Ω )
-#   K22f1= assemble_matrix( k22f1, U_Ω, V_Ω )
-#   K22f2= assemble_matrix( k22f2, U_Ω, V_Ω )
-#   C23f = assemble_matrix( c23f, U_Γκ, V_Ω )
-#   C23k = assemble_matrix( c23k, U_Γκ, V_Ω )
-
-#   C32 = assemble_matrix( c32,  U_Ω, V_Γκ )
-#   C32f= assemble_matrix( c32f, U_Ω, V_Γκ )
-#   K33 = assemble_matrix( k33, U_Γκ, V_Γκ ) 
- 
-#   # Eliminate η equation
-# #   M22 = - C23 * (Matrix(K33) \ C32)
-#   end
-#   println("[MSG] Done Global matrices - computed time $(round(t1, digits=2)) sec")
   
   # ----------------------End---------------------
 
@@ -601,7 +463,6 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
     end
 
     cache = (ωn_dry, da_V_dry) 
-    # return ωn_dry, da_V_dry 
   end
 
   function run_dry_analysis() # XX XX
@@ -621,11 +482,6 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
     ωn = cache[1],
     V = cache[2]
   )
-  # modal_mass = cache[4]
-  # modal_stiffness = cache[5]
-  # @show modal_mass
-  # @show modal_stiffness
-  # @show dfDry
   end
   println("[MSG] Done Dry eigenvalue analysis - computed time $(round(t2, digits=2)) sec")
   # ---------------------End---------------------
@@ -633,21 +489,18 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
 
   ## WET NATURAL FREQUENCIES  
   # ===================================================
-  # [Updated] Add dispersion function since dispersionRelAng is not found\
   println("[MSG] Run WET eigenvalue analysis - Non linear problem...")
   function solve_dispersion(H0, ω)
     if ω < 0
       msg = error("solve_dispersion: ω must be non-negative, ω = ", ω)
     end
     if ω == 0
-      # msg = "solve_dispersion: ω=0 returns k=0\n"
       return 0.0
     end
     if ω > 0
       f(k) = ω^2 - g * k * tanh(k * H0)
       k_initial = ω^2 / g       # Initial guess for k - Deep water approximation plus small offset
       k_solution = find_zero(f, k_initial, Order2())
-      # msg = "solve_dispersion: ω=$(ω), H0=$(H0) => k=$(k_solution)\n"
       return k_solution
     end
   end
@@ -665,14 +518,7 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
       error("ω should be Real, but got Complex ω = ", ω)    
     end
 
-    # k = dispersionRelAng(H0, ω; msg=false)
     k = solve_dispersion(H0, ω)      # [Update]
-    
-    # # Easy implementation : Very slow 3s per call
-    # Mϕ = -ω^2 * M22 - im*k*C22_tmp + K22
-    # Sol = C12 * (Mϕ \ C21)  # This is the slow step
-
-    # Faster implementation : 0.5s per call
     α = ComplexF64(-ω^2)
     β = ComplexF64(-im*k)
     Mϕ = (α .* M22) .+ (β .* C22_tmp) .+ K22
@@ -682,12 +528,7 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
     MTot = M11 + Sol
     KTot = K11w
     STot = S11
-  
-    # Version 1: Works, Complex Valued    
-    # AFull = MTot \ KTot    
-    # λ, V = LinearAlgebra.eigen(AFull)
-
-    
+      
     # Version 2: QEP formulation    
     sz = size(M11,1)
     AFull = [ zeros(sz, sz)  I(sz);
@@ -705,68 +546,9 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
     V = V[1:sz,λ_idx]
     @show ω_tmp[1:nωₙ]
 
-    # cache = (MTot = MTot, K11 = K11)
-    # return λ, V, cache    
     return λ, V
   end
 
-
-  # [Updated] formulation based on matrix derivation 
-  # function run_freq(ω)
-  #   """
-  #   Run one iteration of the frequency calculation
-  #   Here ω is Real
-  #   """
-  #   H0 = H              # water depth
-  #   if (ω isa Complex)
-  #     error("ω should be Real, but got Complex ω = ", ω)    
-  #   end
-
-  #   # k = dispersionRelAng(H0, ω; msg=false)
-  #   k = solve_dispersion(H0, ω)      # [Update]
-  #   λ = 2π/k
-  #   @show λ
-    
-  #   # # Easy implementation : Very slow 3s per call
-  #   # Mϕ = -ω^2 * M22 - im*k*C22_tmp + K22
-  #   # Sol = C12 * (Mϕ \ C21)  # This is the slow step
-
-  #   # Faster implementation : 0.5s per call
-  #   # α = ComplexF64(-ω^2)
-  #   # α = 1.0                    # The constant has been included in the integration 
-  #   α = ComplexF64(-im*ω)
-  #   # β = ComplexF64(-im*k)
-  #   β = ComplexF64(k)
-
-  #   # Mϕ = (α .* M22) .+ (β .* C22_tmp) .+ K22
-  #   # M22 = - (C23 + α.*C23f) * (Matrix(K33 + α.*K33f) \ (C32 + α.*C32f))
-  #   C23_total = α.*C23f .+ β.*C23k
-  #   C32_total = C32 + α.*C32f
-  #   M22 = - (C23_total) * ( Matrix(K33) \ (C32_total))
-  #   K22_total = K22 + α.*K22f1 + (α^2).*K22f2
-
-  #   # Mϕ = (α .* M22) .+ K22
-  #   Mϕ = M22 .+ K22_total
-  #   Sol = C12 * (Mϕ \ Matrix(C21))
-
-  #   # Version 1: Works, Complex Valued
-  #   MTot = M11 + Sol
-  #   KTot = K11
-
-  #   AFull = MTot \ KTot
-    
-  #   λ, V = LinearAlgebra.eigen(AFull)
-
-  #   ω_tmp = real.(sqrt.(λ))
-  #   λ_idx = sortperm(abs.(ω_tmp))
-  #   λ = λ[λ_idx]
-  #   V = V[:,λ_idx]
-  #   @show ω_tmp[1:nωₙ]
-
-  #   cache = (MTot = MTot, K11 = K11)
-
-  #   return λ, V, cache    
-  # end
   # ---------------------End---------------------
 
   ## Iterative Solution for each mode
@@ -775,26 +557,20 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
   t3 = @elapsed begin
   da_ωₙ = zeros(ComplexF64, nωₙ) 
   da_V = []
-  # da_meff=[]
-  # da_keff = []
   da_iter = zeros(Int, nωₙ)
   startIndex = 1
 
-
   for i in startIndex:nωₙ
-  # for i in 3:3
   local lIter, λ, VMode, ωc, meff, runTime, keff
     lIter = 0    
     Δω = 1 
     ω = real.(dfDry.ωn[i])
     ωₒ = ω 
     while ((Δω > 1e-5) && (lIter < maxIter))
-    # while ((Δω > 1e-3) && (lIter < maxIter))      
       runTime = time_ns()
       ωᵣ = αRelax * ω + (1 - αRelax) * ωₒ # Here ωᵣ is Real already
       ωᵣ = real(ωᵣ)
       @show ωᵣ
-      # λ, V, cache = run_wet_freq(ωᵣ)
       λ, V = run_wet_freq(ωᵣ)
       ωₒ = ω      
 
@@ -808,7 +584,6 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
       Δω = abs((ω - ωₒ)/ωₒ)
       lIter += 1
       runTime = (time_ns() - runTime)/1e9
-      # @show ωₙ
       @show i, lIter, ω, Δω, runTime
       println()
     end        
@@ -825,7 +600,6 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
       markersize=5, color=:red)    
     FIGSfile = "$datafile/Figs/"
     isdir(FIGSfile) || mkpath(FIGSfile)
-    # isdir(filename*"_figs") || mkpath(filename*"_figs")
     savefig(FIGSfile*"Eigenvalues_mode_$(lpad(i, 3, '0')).png")
 
   end 
@@ -874,7 +648,6 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
     x, η, x_norm = plot_mode(V_Γη, V_Dry[n_mode], loc_Γₗ[1], loc_Γᵣ[1])
     p1 = plot(size=(600,400))
     plot!(x_norm, real.(η), xlabel="x/Lb", ylabel="η", title="Dry Mode Shape $n_mode",  line=(4), legend=false)
-    # ylims!(-1.1,1.1)
     savefig(FIGSfile*"Dry_mode_shape_$(lpad(n_mode, 3, '0')).png")
     display(p1)
     V_dry_modes[:,i] = η 
@@ -888,7 +661,6 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
     x, η, x_norm = plot_mode(V_Γη, V_Wet[n_mode], loc_Γₗ[1], loc_Γᵣ[1])
     p1 = plot(size=(600,400))
     plot!(x_norm, real.(η), xlabel="x/Lb", ylabel="η", title="Wet Mode Shape $n_mode", line=(4), legend=false)
-    # ylims!(-1.1,1.1)
     savefig(FIGSfile*"Wet_mode_shape_$(lpad(n_mode, 3, '0')).png")
     display(p1)
     V_wet_modes[:,i] = η 
@@ -905,7 +677,6 @@ function run_modal_analysis(params::Beam_params, params_mod::Modal_params, case)
   @show dfWet
 
   data_modal = Dict(
-    # "Beam_params" => Beam_params,
     "dfDry" => dfDry,
     "dfWet" => dfWet,
     "V_sort_dry" => V_dry_sorted,
@@ -937,6 +708,8 @@ end
 
 end
 
+# #
+# [FUNCTION TEST]
 # warmup_beam = Beam_params(name=case_name, Lb=10, ω_opt=8.976, H=1.1, hₚ=0.038, order=2, h=0.5)
 # warmup_modal = Modal_params(αRelax=0.8, nωₙ=15)
 # ω_eval = warmup_beam.ω_opt

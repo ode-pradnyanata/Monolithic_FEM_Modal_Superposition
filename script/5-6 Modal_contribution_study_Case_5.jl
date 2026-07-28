@@ -101,7 +101,6 @@ end
         return H
     end
     i = x / (H/ny)
-    # return H-H/(1.75^i)
     return H-H/(2.5^i)
   end
   map(x) = VectorValue(x[1], f_y(x[2]))

@@ -13,43 +13,8 @@ using JLD2
 using DataFrames
 using CSV
 using Roots
-# using Gridap.Algebra
 
-# using LinearAlgebra
 export run_modal_superposition_dry
-# collect_results,
-
-# function collect_results(path::AbstractString)
-#   files = filter(f->endswith(f, ".jld2"), readdir(path))
-#   results = Vector{Dict{Symbol,Any}}()
-#   for f in sort(files)
-#     file = joinpath(path, f)
-#     obj = JLD2.load(file)      # loads dictionary saved by DrWatson.save
-#     dict_sym = Dict(Symbol(k) => v for (k,v) in obj)   # convert keys to Symbols
-#     dict_sym[:__file__] = f
-#     push!(results, dict_sym)
-#   end
-#   return results
-# end
-
-# @unpack name = Beam_params() 
-# Collecting modal data
-# path_modes = datadir(name)
-# file_modes = "$name"*"_modesdata.jld2" 
-# obj = JLD2.load(joinpath(path_modes, file_modes))      # loads dictionary saved by DrWatson.save;
-# dict_sym = Dict(Symbol(k) => v for (k,v) in obj)   # convert keys to Symbols
-# dict_sym[:__file__] = file_modes 
-# df = DataFrame([dict_sym])
-
-# # Extracting modal analysis result
-# res_dry = df.dfDry
-# res_wet = df.dfWet
-# Wet_freq = (res_wet[1][:,1])
-# Dry_freq  = (res_dry[1][:,1])
-# V_Dry = real.(res_dry[1][:,2])
-# nωₙ = 10
-# mat_Kmod = real.(df.K_mod_dry[1])
-# mat_Mmod = real.(df.M_mod_dry[1])
 
 function run_modal_superposition_integration(params::Beam_params, params_mod::Modal_params, case) 
   # Unpack input parameters
@@ -68,25 +33,14 @@ function run_modal_superposition_integration(params::Beam_params, params_mod::Mo
   end
 
   # Fixed parameters
-  # Lb = 40                     # [Michele] plate length 
-  # E  = 103 * 1e6                # [C. Zhao] young modulus [Pa]
-  νₚ = 0.3                       # [C. Zhao] poisson ratio
+  νₚ = 0.3                       # poisson ratio
   G  =  E / (2*(1+νₚ))  
-  # EI = 6.9 * 10^4               # [Michele] flexural rigidity
-  EI = E * hₚ^3 / (12*(1-νₚ^2))   # [C. Zhao] flexural rigidity
-  C = ε * G * hₚ                 # [C. Zhao] shear rigidity - c⋅GA, → ∞ for EB beam theory
-  # β = 0.2
-  # α = 0.249
+  EI = E * hₚ^3 / (12*(1-νₚ^2))   # flexural rigidity
+  C = ε * G * hₚ                 # shear rigidity - c⋅GA, → ∞ for EB beam theory
    
   # Physics
   g = 9.81
-  ρw = 1000                     # [C. Zhao / Michele] water density
-  ρ_ratio = 4.5455             # ρ/ρ₀ (water/plate density)
-  # mass = 44.0                  # [Michele] plate mass (kg/m)
-  # ρ₀ = mass/hₚ                  # [Michele] plate density
-  # ρ₀ = ρw/ρ_ratio               # [C. Zhao] plate density
-  mass = hₚ * ρ₀             # [C. Zhao] plate mass (kg/m)
-  d₀ = mass / ρw
+  ρw = 1000                     # water density
   Dᵨ = EI/ρw
   ksᵨ = ks / ρw                 # Mooring stiffness
   ks2ᵨ = ks2 / ρw 
@@ -99,8 +53,7 @@ function run_modal_superposition_integration(params::Beam_params, params_mod::Mo
   k = k_opt
   λ = 2π / k
   ω = ω_opt
-  # κ₀ = 1.0                  # [Michele] wave amplitude
-  κ₀ = 0.01                  # [Zhao] wave amplitude  
+  κ₀ = 0.01                  # wave amplitude  
   κᵢₙ(x) = κ₀*exp(im*k*x[1])
   ϕᵢₙ(x) = -im*(κ₀*ω/k)*(cosh(k*x[2]) / sinh(k*H))*exp(im*k*x[1])
   vᵢₙ(x) = (κ₀*ω)*(cosh(k*x[2]) / sinh(k*H))*exp(im*k*x[1])
@@ -214,7 +167,7 @@ function run_modal_superposition_integration(params::Beam_params, params_mod::Mo
   Γb_to_Γ = findall(Γb_to_Γ_mask)
   Γd1_to_Γ = findall(Γd1_to_Γ_mask)
   Γd2_to_Γ = findall(Γd2_to_Γ_mask) 
-  Γf_to_Γ = findall(!,Γb_to_Γ_mask .| Γd1_to_Γ_mask .| Γd2_to_Γ_mask)     #[CHECK!]
+  Γf_to_Γ = findall(!,Γb_to_Γ_mask .| Γd1_to_Γ_mask .| Γd2_to_Γ_mask)     
   # Γf_to_Γ = findall(!,Γb_to_Γ_mask .| Γd1_to_Γ_mask) #.| Γd2_to_Γ_mask)
   Γη_to_Γ = findall(Γb_to_Γ_mask)
   Γκ_to_Γ = findall(!,Γb_to_Γ_mask)
@@ -310,15 +263,12 @@ function run_modal_superposition_integration(params::Beam_params, params_mod::Mo
 
   # FE spaces
   reffe = ReferenceFE(lagrangian,Float64,order)
-  reffeᵩ= ReferenceFE(lagrangian,VectorValue{1,Float64},order-1)
   V_Ω = TestFESpace(Ω, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
   V_Γκ = TestFESpace(Γκ, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
   V_Γη = TestFESpace(Γη, reffe, conformity=:H1, vector_type=Vector{ComplexF64})
-  V_Γηᵩ = TestFESpace(Γη, reffeᵩ, conformity=:H1, vector_type=Vector{ComplexF64})
   U_Ω = TrialFESpace(V_Ω)
   U_Γκ = TrialFESpace(V_Γκ)
   U_Γη = TrialFESpace(V_Γη)
-  U_Γηᵩ = TrialFESpace(V_Γηᵩ)
 
   # X = MultiFieldFESpace([U_Ω, U_Γκ, U_Γη])
   # Y = MultiFieldFESpace([V_Ω, V_Γκ, V_Γη])
@@ -423,10 +373,6 @@ function run_modal_superposition_integration(params::Beam_params, params_mod::Mo
 
   println("[MSG] Constructing the FE operator for the modal superposition problem...")  
   op = AffineFEOperator(a, l, X, Y)
-  # mat_op = get_matrix(op)
-  # println("[MSG] FE operator constructed. Size: ", size(mat_op))
-  # vec_op = get_vector(op)
-  # println("[MSG] FE operator vector (RHS) constructed. Size: ", length(vec_op))
 
   println("[MSG] Solving modal superposition problem...")  
   ϕₕ, κₕ, pₕ... = Gridap.solve(op)
@@ -436,19 +382,6 @@ function run_modal_superposition_integration(params::Beam_params, params_mod::Mo
   pₕ = collect(pₕ) 
   p_amplitudes = [get_free_dof_values(pₕ[n])[1] for n in 1:nωₙ]   # Vector{ComplexF64}
 
-
-  # ===================================================================================
-  # Reconstruct physical η from modal amplitudes (DOF-level)
-  # η_dofs_modes = [p_amplitudes[n] .* get_free_dof_values(Φ[n]) for n in 1:nωₙ]  # Vector of nωₙ DOF vectors
-  # xs = range(xb₀, xb₁, length=length(V_Dry[1]))
-  # pts = [VectorValue(x, H) for x in xs]
-
-  # # Evaluate each mode individually at pts → Vector{Vector{ComplexF64}}, one per mode
-  # η_interp = [Interpolable(FEFunction(V_Γη, η_dofs_modes[n])) for n in 1:nωₙ]
-  # η_modes = [[η_interp[n](pt) for pt in pts] for n in 1:nωₙ]   # nωₙ × length(pts)
-  # ===================================================================================
-
-
   # ===================================================================================
   η_modes = [p_amplitudes[n] .* Φ_sort[:,n] for n in 1:nωₙ] 
 
@@ -456,8 +389,6 @@ function run_modal_superposition_integration(params::Beam_params, params_mod::Mo
     "p"      => p_amplitudes,
     "η_mode" => η_modes,   # per-mode; sum subset outside to truncate
     "xs"     => xs,
-    # :mat_op => mat_op,
-    # :vec_op => vec_op
    )
   save(datafile*name*"_superposition_INT_"*case*".jld2", data_superposition)
 
@@ -468,6 +399,8 @@ end
 
 end
 
+# #
+# [FUNCTION TEST]
 # warmup_beam = Beam_params(name=case_name, Lb=10, ω_opt=8.976, H=1.1, hₚ=0.038, order=2, h=0.5)
 # warmup_modal = Modal_params(αRelax=0.8, nωₙ=15)
 # case = "WARMUP"

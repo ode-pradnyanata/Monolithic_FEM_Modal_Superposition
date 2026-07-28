@@ -110,6 +110,8 @@ end
 
 end
 
+# #
+# [FUNCTION TEST]
 # warmup_beam = Beam_params(name=case_name, Lb=10, ω_opt=8.976, H=1.1, hₚ=0.038, order=2, h=0.5)
 # warmup_modal = Modal_params(αRelax=0.8, nωₙ=15)
 # ω_eval = warmup_beam.ω_opt
