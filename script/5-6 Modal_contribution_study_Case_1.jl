@@ -28,8 +28,8 @@ function solve_dispersion(ω, H0)
 end
 
   # FROM CASE 1
-  case_beam = Beam_params(name="5-6_Added_Mass_Contribution", Lb=10, ω_opt=8.976, H=1.1, hₚ=0.038, order=4, h=0.2)
-  case_modal = Modal_params(αRelax=0.8, nωₙ=10)
+  case_beam = Beam_params(name="5-6_Added_Mass_Contribution_Case_1", Lb=10, ω_opt=8.976, H=1.1, hₚ=0.038, order=4, h=0.2)
+  case_modal = Modal_params(αRelax=0.8, nωₙ=15)
   name_case = "Case_1"          # For extracting the EVP result
 
   @unpack name, vtk_output, H, ω_opt, k_opt, cλ, order, h, ny, Lb, hₚ, ρ₀,E, J, ε,  T₀,  kr, kr2, ks, ks2, v_pto = case_beam        # for debugging
@@ -479,48 +479,107 @@ end
 plotdir = datafile*"Plots/"
 isdir(plotdir) || mkpath(plotdir)
 
+# for i =1:nωₙ
+#   p = plot()
+#   # for i = 1:nωₙ
+#   A_mod_amp_re = real.(Added_mass_mod_amp_dry[:,i])
+#   A_mod_amp_im = imag.(Added_mass_mod_amp_dry[:,i]) * ω_range[i]
+#   M_mod_amp_re = real.(Mass_mod_amp_dry[:,i])
+#   S_mod_amp_re = real.(Secondary_Mass_mod_amp_dry[:,i])
+#   plot!(ω_range, A_mod_amp_re, label="Added Mass contribution", marker=(2))
+#   plot!(ω_range, A_mod_amp_im, label="Added Damping contribution", marker=(2))
+#   plot!(ω_range, M_mod_amp_re, label="Mass contribution - real part")
+#   plot!(ω_range, S_mod_amp_re, label="Mass contribution - Secondary")
+#   title!("Added Mass Contribution Dry Modes
+#   Mode $i")
+#   # ylims!(-0.4,2.2)
+#   # yticks!(-0.2:0.2:2.2)
+#   xlabel!("Wave frequency ω (rad/s)")
+#   ylabel!("Modal Mass Amplitude")
+#   display(p)
+#   savefig(p, plotdir*"AddedMassContribution_Dry_Mode$i.png")
+# end
+
+# for i =1:nωₙ
+#   p = plot()
+#   # for i = 1:nωₙ
+#   A_mod_amp_re = real.(Added_mass_mod_amp_wet[:,i])
+#   A_mod_amp_im = imag.(Added_mass_mod_amp_wet[:,i]) * ω_range[i]
+#   M_mod_amp_re = real.(Mass_mod_amp_wet[:,i])
+#   S_mod_amp_re = real.(Secondary_Mass_mod_amp_wet[:,i])
+#   plot!(ω_range, A_mod_amp_re, label="Added Mass contribution", marker=(2))
+#   plot!(ω_range, A_mod_amp_im, label="Added Damping contribution", marker=(2))
+#   plot!(ω_range, M_mod_amp_re, label="Mass contribution")
+#   plot!(ω_range, S_mod_amp_re, label="Mass contribution - Secondary")
+#   title!("Added Mass Contribution Wet Modes
+#   Mode $i")
+#   # ylims!(-0.4,2.2)
+#   # yticks!(-0.2:0.2:2.2)
+#   xlabel!("Wave frequency ω (rad/s)")
+#   ylabel!("Modal Mass Amplitude")
+#   display(p)
+#   savefig(p, plotdir*"AddedMassContribution_Wet_Mode$i.png")
+# end
+
+
 for i =1:nωₙ
   p = plot()
-  # for i = 1:nωₙ
   A_mod_amp_re = real.(Added_mass_mod_amp_dry[:,i])
-  A_mod_amp_im = imag.(Added_mass_mod_amp_dry[:,i]) / ω_range[i]
+  A_mod_amp_im = imag.(Added_mass_mod_amp_dry[:,i]) * ω_range[i]
   M_mod_amp_re = real.(Mass_mod_amp_dry[:,i])
   S_mod_amp_re = real.(Secondary_Mass_mod_amp_dry[:,i])
-  plot!(ω_range, A_mod_amp_re, label="Added Mass contribution", marker=(2))
-  plot!(ω_range, A_mod_amp_im, label="Added Damping contribution", marker=(2))
-  plot!(ω_range, M_mod_amp_re, label="Mass contribution - real part")
-  plot!(ω_range, S_mod_amp_re, label="Mass contribution - Secondary")
-  title!("Added Mass Contribution Dry Modes
-  Mode $i")
-  # ylims!(-0.4,2.2)
-  # yticks!(-0.2:0.2:2.2)
-  xlabel!("Wave frequency ω (rad/s)")
-  ylabel!("Modal Mass Amplitude")
+  
+  bottom_lim = minimum(vcat(A_mod_amp_re, A_mod_amp_im, M_mod_amp_re, S_mod_amp_re))
+  upper_lim  = maximum(vcat(A_mod_amp_re, A_mod_amp_im, M_mod_amp_re, S_mod_amp_re))
+  ylims_common = (bottom_lim-0.01*upper_lim, (1+0.01)*upper_lim)  
+
+  plot!(ω_range, A_mod_amp_re, label="Added Mass contribution", line=(1.5, :blue), marker=(2, :blue))
+  plot!(ω_range, M_mod_amp_re, label="Mass contribution - real part", line=(1.5, :magenta))
+  plot!(ω_range, S_mod_amp_re, label="Mass contribution - Secondary", line=(1.5, :green))
+  plot!([NaN], [NaN], label="Added Damping contribution", line=(1.5, :orange), marker=(2, :orange), legend=:topright)
+  ylims!(p, ylims_common)
+  title!("Added Mass and Damping Contribution - Dry Modes
+  Mode $i", titlefontsize=12)
+  xlabel!("Wave frequency ω (rad/s)", labelfontsize=10)
+  ylabel!("Modal Mass Amplitude (kg/m)", labelfontsize=10)
+  p2 = twinx(p)
+  plot!(p2, ω_range, A_mod_amp_im, label="", line=(1.5,:orange), marker=(2, :orange),
+        ylims=ylims_common, ylabel="Modal Damping Amplitude (kg/ms)",
+        legend=false, labelfontsize=10, grid=false)
+  plot!(p, xgrid=true, ygrid=true)
   display(p)
   savefig(p, plotdir*"AddedMassContribution_Dry_Mode$i.png")
 end
 
+
 for i =1:nωₙ
   p = plot()
-  # for i = 1:nωₙ
   A_mod_amp_re = real.(Added_mass_mod_amp_wet[:,i])
-  A_mod_amp_im = imag.(Added_mass_mod_amp_wet[:,i]) / ω_range[i]
+  A_mod_amp_im = imag.(Added_mass_mod_amp_wet[:,i]) * ω_range[i]
   M_mod_amp_re = real.(Mass_mod_amp_wet[:,i])
   S_mod_amp_re = real.(Secondary_Mass_mod_amp_wet[:,i])
-  plot!(ω_range, A_mod_amp_re, label="Added Mass contribution", marker=(2))
-  plot!(ω_range, A_mod_amp_im, label="Added Damping contribution", marker=(2))
-  plot!(ω_range, M_mod_amp_re, label="Mass contribution")
-  plot!(ω_range, S_mod_amp_re, label="Mass contribution - Secondary")
-  title!("Added Mass Contribution Wet Modes
-  Mode $i")
-  # ylims!(-0.4,2.2)
-  # yticks!(-0.2:0.2:2.2)
-  xlabel!("Wave frequency ω (rad/s)")
-  ylabel!("Modal Mass Amplitude")
+  
+  bottom_lim = minimum(vcat(A_mod_amp_re, A_mod_amp_im, M_mod_amp_re, S_mod_amp_re))
+  upper_lim  = maximum(vcat(A_mod_amp_re, A_mod_amp_im, M_mod_amp_re, S_mod_amp_re))
+  ylims_common = (bottom_lim-0.01*upper_lim, (1+0.01)*upper_lim)  
+
+  plot!(ω_range, A_mod_amp_re, label="Added Mass contribution", line=(1.5, :blue), marker=(2, :blue))
+  plot!(ω_range, M_mod_amp_re, label="Mass contribution - real part", line=(1.5, :magenta))
+  plot!(ω_range, S_mod_amp_re, label="Mass contribution - Secondary", line=(1.5, :green))
+  plot!([NaN], [NaN], label="Added Damping contribution", line=(1.5, :orange), marker=(2, :orange), legend=:topright)
+  ylims!(p, ylims_common)
+  title!("Added Mass and Damping Contribution - Wet Modes
+  Mode $i", titlefontsize=12)
+  xlabel!("Wave frequency ω (rad/s)", labelfontsize=10)
+  ylabel!("Modal Mass Amplitude (kg/m)", labelfontsize=10)
+  p2 = twinx(p)
+  plot!(p2, ω_range, A_mod_amp_im, label="", line=(1.5,:orange), marker=(2, :orange),
+        ylims=ylims_common, ylabel="Modal Damping Amplitude (kg/ms)",
+        legend=false, labelfontsize=10, grid=false)
+  plot!(p, xgrid=true, ygrid=true)
   display(p)
   savefig(p, plotdir*"AddedMassContribution_Wet_Mode$i.png")
 end
-
 
 # --------------------End--------------------
 

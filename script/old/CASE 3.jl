@@ -21,7 +21,7 @@ include("..\\src\\" * structure_model * "/4_Hydroelastic_FEM.jl")
 # .module name: imported functions
 import .Beam_parameters: Beam_params, Modal_params
 import .Modal_Analysis: run_modal_analysis
-import .Modal_Matrices: run_physical_matrices, run_modal_matrices
+import .Modal_Matrices: run_modal_matrices
 import .Modal_Superposition_Matrix: run_modal_superposition_matrix
 import .Modal_Superposition_Integration: run_modal_superposition_integration
 import .Hydroelastic_Beam: run_hydroelastic_beam 
@@ -30,6 +30,11 @@ using Plots
 using DrWatson
 using DataFrames
 using CSV
+
+# using Parameters
+# using JLD2
+# using Roots
+# using Statistics
 
 # ======================================================================================================
 # INPUT PARAMETERS
@@ -43,8 +48,8 @@ warmup_modal = Modal_params(αRelax=0.8, nωₙ=15)
 case_beam = Beam_params(name=case_name, Lb=10, ω_opt=ω_wave, H=H0, hₚ=0.038, order=4, h=0.2, cλ=4, ks=24500,  ε = 1e32, J = 0.0,)
 case_modal = Modal_params(αRelax=0.8, nωₙ=15)
 
-Karperaki_2016 = DataFrame(CSV.File(datadir("Ref_data/Karperaki (2016)","Karperaki_2016.csv"); header=false))
-Nguyen_2018 = DataFrame(CSV.File(datadir("Ref_data/Nguyen (2018)","Nguyen_2018.csv"); header=false))
+Karperaki_2016 = DataFrame(CSV.File(datadir("Ref_data/Karperaki","Karperaki_2016.csv"); header=false))
+Nguyen_2018 = DataFrame(CSV.File(datadir("Ref_data/Karperaki","Nguyen_2018.csv"); header=false))
 x_karperaki = Karperaki_2016[:,1]
 η_karperaki = Karperaki_2016[:,2]
 x_nguyen = Nguyen_2018[:,1]
@@ -67,11 +72,8 @@ t1_full_int_wu = @elapsed warmup_full_int = run_hydroelastic_beam(warmup_beam)
 # separatedly. It is needed for the warm up of the modal superposition 
 # "MODAL" or "WARMUP
 case = "WARMUP"
-ω_range_wu = warmup_beam.ω_opt
 t3_modal_analysis_wu = @elapsed warmup_modal_analysis = run_modal_analysis(warmup_beam, warmup_modal, case)
-t4_modal_matrices_wu = @elapsed begin
-    warmup_phys_matrices = run_physical_matrices(warmup_beam, case) 
-    warmup_modal_matrices = run_modal_matrices(warmup_beam, case, ω_range_wu) end
+t4_modal_matrices_wu = @elapsed warmup_modal_matrices = run_modal_matrices(warmup_beam, warmup_modal, case) 
 t5_superposition_mat_wu = @elapsed warmup_superposition_mat = run_modal_superposition_matrix(warmup_beam, warmup_modal, case) 
 t6_superposition_int_wu = @elapsed warmup_superposition_int = run_modal_superposition_integration(warmup_beam, warmup_modal, case)
 
@@ -91,8 +93,8 @@ xs_full_int = full_solution[:xs]
 
 # Check the full solution accuracy to the existing literature 
 # for i = 1:1
-#     p = plot(x_nguyen, η_nguyen, label="Nguyen (2018)", line=(:blue, :dash, 2))
-#     plot!(x_karperaki, η_karperaki, label="Karperaki (2016)", line=(:false), marker=(:green,:circle,4))
+#     p = plot(x_nguyen, η_nguyen, label="Nguyen", line=(:blue, :dash, 2))
+#     plot!(x_karperaki, η_karperaki, label="Karperaki", line=(:false), marker=(:green,:circle,4))
 #     plot!(xs_full_int, η_full_int , label="ηₕ - full solution", line=(:red, 3))
 #     xlabel!("x")
 #     ylabel!("|η|/κ₀")
@@ -111,58 +113,37 @@ xs_full_int = full_solution[:xs]
 case = "MODAL" 
 t3_modal_analysis = @elapsed case_modal_analysis = run_modal_analysis(case_beam, case_modal, case) 
  
-Dry_solution = case_modal_analysis["dfDry"] 
-Wet_solution = case_modal_analysis["dfWet"] 
+Dry_solution = case_modal_analysis[:dfDry] 
+Wet_solution = case_modal_analysis[:dfWet] 
 ωn_Dry = Dry_solution[:,1]; ωn_Wet = Wet_solution[:,1] 
 
 # -------------------------------------------------------------------------------
 # [2] MODAL SUPERPOSITION - MATRIX APPROACH
 # -------------------------------------------------------------------------------
 #
-#= 
-    For saving the computational time in this stage, the extracted wave frequency 
-    is only taken around the evaluated cases. Modal matrices for wider range of 
-    frequency with higher resolution can be run later on
-    Average added mass and force calculation per wave frequency ~ 21 sec
-=#
-ω_range1 = (ceil(ω_range_wu)-1):0.1:(ceil(ω_range_wu)+1)
-ω_range2 = ω_range_wu
-ω_range = sort(unique(vcat(collect(ω_range1), ω_range2))) 
-phy_matrices = run_physical_matrices(case_beam, "~")
-
-
-begin
+# 84.4sec vs 9.0 and 9.4 sec
 case = "DRY"
-t4_modal_matrices_dry = @elapsed begin
-    for ω_eval in ω_range
-        modal_matrices_dry = run_modal_matrices(case_beam, case, ω_eval) end
-    end
+t4_modal_matrices_dry = @elapsed modal_matrices_dry = run_modal_matrices(case_beam, case_modal, case)
 t4_superposition_mat_dry = @elapsed superposition_mat_dry = run_modal_superposition_matrix(case_beam, case_modal, case)
-end
 
-begin
 case = "WET"
-t5_modal_matrices_wet = @elapsed begin
-    for ω_eval in ω_range 
-        modal_matrices_wet = run_modal_matrices(case_beam, case, ω_eval) end 
-    end
+t5_modal_matrices_wet = @elapsed modal_matrices_wet = run_modal_matrices(case_beam, case_modal, case)
 t5_superposition_mat_wet = @elapsed superposition_mat_wet = run_modal_superposition_matrix(case_beam, case_modal, case)
-end
 
-xs_mat_dry = superposition_mat_dry["xs"][1,:][1]
-η_modes_mat_dry = superposition_mat_dry["η_mode"]
-p_sol_mat_dry = superposition_mat_dry["p"]
+xs_mat_dry = superposition_mat_dry[:xs]
+η_modes_mat_dry = superposition_mat_dry[:η_mode]
+p_sol_mat_dry = superposition_mat_dry[:p]
 
-xs_mat_wet = superposition_mat_wet["xs"][1,:][1]
-η_modes_mat_wet = superposition_mat_wet["η_mode"]
-p_sol_mat_wet = superposition_mat_wet["p"]
+xs_mat_wet = superposition_mat_wet[:xs]
+η_modes_mat_wet = superposition_mat_wet[:η_mode]
+p_sol_mat_wet = superposition_mat_wet[:p]
 
 for i = 1:nωₙ
     n_modes = i
     η_sum_dry = sum(η_modes_mat_dry[1:n_modes])
     η_sum_wet = sum(η_modes_mat_wet[1:n_modes])
-    p = plot(x_nguyen, η_nguyen, label="Nguyen (2018)", line=(:blue, :dash, 2))
-    plot!(x_karperaki, η_karperaki, label="Karperaki (2016)", line=(:false), marker=(:green,:circle,4))
+    p = plot(x_nguyen, η_nguyen, label="Nguyen", line=(:blue, :dash, 2))
+    plot!(x_karperaki, η_karperaki, label="Karperaki", line=(:false), marker=(:green,:circle,4))
     plot!(xs_full_int, η_full_int , label="ηₕ - full solution", line=(:red, :dashdot, 3))
     plot!(xs_mat_dry, abs.(η_sum_dry)./κ₀, label="ηₕ from dry superposition", line=(:black, :solid, 4))
     plot!(xs_mat_wet, abs.(η_sum_wet)./κ₀, label="ηₕ from wet superposition", line=(:gray, :solid, 4))
@@ -184,7 +165,7 @@ for i=1:1
   ylabel!("|pₙ|")
   title!("Modal Amplitudes Solution
   Matrix method")
-  xlims!(1,nωₙ); ylims!(-0.1, 3.1)
+  xlims!(1,nωₙ); ylims!(-0.0, 3.1)
   display(p2)
   savefig(FIGSfile*"ModalAmplitude_MAT.png")
 end
@@ -195,6 +176,7 @@ end
 # -------------------------------------------------------------------------------
 #
 # Working only with the same number of mode between warmup and the dry/wet case. If not, it needs to re-assemble the operator
+# 1246.7sec vs 9.4 and 8.5 sec
 t6_superposition_int_dry = @elapsed begin
     case = "DRY"
     case_superposition_int_dry = run_modal_superposition_integration(case_beam, case_modal,case)
@@ -204,20 +186,20 @@ t7_superposition_int_wet = @elapsed begin
     case_superposition_int_wet = run_modal_superposition_integration(case_beam, case_modal,case)
 end
 
-xs_int_dry = case_superposition_int_dry["xs"][1,:][1]
-η_modes_int_dry = case_superposition_int_dry["η_mode"]
-p_sol_int_dry = case_superposition_int_dry["p"]
+xs_int_dry = case_superposition_int_dry[:xs]
+η_modes_int_dry = case_superposition_int_dry[:η_mode]
+p_sol_int_dry = case_superposition_int_dry[:p]
 
-xs_int_wet = case_superposition_int_wet["xs"][1,:][1]
-η_modes_int_wet = case_superposition_int_wet["η_mode"]
-p_sol_int_wet = case_superposition_int_wet["p"]
+xs_int_wet = case_superposition_int_wet[:xs]
+η_modes_int_wet = case_superposition_int_wet[:η_mode]
+p_sol_int_wet = case_superposition_int_wet[:p]
 
 for i = 1:nωₙ
     n_modes = i
     η_sum_dry = sum(η_modes_int_dry[1:n_modes])
     η_sum_wet = sum(η_modes_int_wet[1:n_modes])
-    p = plot(x_nguyen, η_nguyen, label="Nguyen (2018)", line=(:blue, :dash, 2))
-    plot!(x_karperaki, η_karperaki, label="Karperaki (2016)", line=(:false), marker=(:green,:circle,4))
+    p = plot(x_nguyen, η_nguyen, label="Nguyen", line=(:blue, :dash, 2))
+    plot!(x_karperaki, η_karperaki, label="Karperaki", line=(:false), marker=(:green,:circle,4))
     plot!(xs_full_int, η_full_int , label="ηₕ - full solution", line=(:red, :dashdot, 3))
     plot!(xs_int_dry.-xs_int_dry[1], abs.(η_sum_dry)./κ₀, label="ηₕ from dry superposition", line=(:black, :solid, 4))
     plot!(xs_int_wet.-xs_int_wet[1], abs.(η_sum_wet)./κ₀, label="ηₕ from wet superposition", line=(:gray, :solid, 4))
@@ -239,7 +221,7 @@ for i=1:1
   ylabel!("|pₙ|")
   title!("Modal Amplitudes Solution
   Integration method")
-  xlims!(1,nωₙ); ylims!(-0.1, 3.1)
+  xlims!(1,nωₙ); ylims!(-0.0, 3.1)
   display(p2)
   savefig(FIGSfile*"ModalAmplitude_INT.png")
 end
