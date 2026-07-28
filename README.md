@@ -1,1 +1,5 @@
 # Monolithic_FEM_Modal_Superposition
+
+This repository provides a framework of reduced-order modelling (ROM) through modal superposition analysis for very large floating structures (VLFS) hydroelastic problems. The analysis is developed from the monolithic finite element framework by [Colomés et al. (2023)](https://onlinelibrary.wiley.com/doi/full/10.1002/nme.7140). The report for this method will be available in [TU Delft repository](https://repository.tudelft.nl/), titled **"Reduced-Order-Modelling (ROM) for Hydroelastic Floating Structure by Using a Unified Finite Element Formulation"**
+
+This repository comprises of dry and wet modal analysis, frequency-dependent added mass and force calculation, modal superposition by using matrix and integration method, and full-order monolithic finite element formulation. To use this code, run the respective file on the `script` folder. The explanation of the problem setup per each case is available in the report soon.
