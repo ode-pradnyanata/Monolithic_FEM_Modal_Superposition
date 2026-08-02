@@ -456,29 +456,38 @@ Total_mass_mod_amp = zeros(ComplexF64, nω_range, nωₙ)
 Added_mass_mod_amp_wet = zeros(ComplexF64, nω_range, nωₙ)
 Mass_mod_amp_wet = zeros(ComplexF64, nω_range, nωₙ)
 Secondary_Mass_mod_amp_wet = zeros(ComplexF64, nω_range, nωₙ)
+Force_mod_RAO_wet = zeros(ComplexF64, nω_range, nωₙ)
 
 Added_mass_mod_amp_dry = zeros(ComplexF64, nω_range, nωₙ)
 Mass_mod_amp_dry = zeros(ComplexF64, nω_range, nωₙ)
 Secondary_Mass_mod_amp_dry = zeros(ComplexF64, nω_range, nωₙ)
+Force_mod_RAO_dry = zeros(ComplexF64, nω_range, nωₙ)
 # (MTot, A_ω, Mϕ, C12_total, C23_total) 
 for i = 1:nω_range
   k_tmp = solve_dispersion(ω_range[i], H)
-  Mtot, A, ~ , ~ , ~ = Added_Mass(ω_range[i], k_tmp)
+  Mtot, A, Mϕ, C12_tot, C23_tot = Added_Mass(ω_range[i], k_tmp)
+  F1 = Fη 
+  F2 = im .* ω_range[i] .* C12_tot * (Mϕ \ Fϕ)
+  F3 = -im .* ω_range[i] .* (C12_tot * (Mϕ \ ( C23_tot * (K33 \ Fκ))))
+  Ftot = F1 + F2 + F3
   for j = 1:nωₙ 
       Mass_mod_amp_dry[i,j]           = Φd[:,j]' * (M11)  * Φd[:,j]
       Secondary_Mass_mod_amp_dry[i,j] = Φd[:,j]' * (S11)  * Φd[:,j]  
       Added_mass_mod_amp_dry[i,j]     = Φd[:,j]' * (A)    * Φd[:,j]          
+      Force_mod_RAO_dry[i,j]          = Φd[:,j]' * (Ftot)
 
       Mass_mod_amp_wet[i,j]           = Φw[:,j]' * (M11)  * Φw[:,j]  
-      Secondary_Mass_mod_amp_dry[i,j] = Φd[:,j]' * (S11)  * Φd[:,j]
-      Added_mass_mod_amp_wet[i,j]     = Φw[:,j]' * (A)    * Φw[:,j]          
+      Secondary_Mass_mod_amp_wet[i,j] = Φw[:,j]' * (S11)  * Φw[:,j]
+      Added_mass_mod_amp_wet[i,j]     = Φw[:,j]' * (A)    * Φw[:,j] 
+      Force_mod_RAO_wet[i,j]          = Φw[:,j]' * (Ftot)         
     end
 end
 
 plotdir = datafile*"Plots/"
 isdir(plotdir) || mkpath(plotdir)
 
-for i =1:nωₙ
+# for i =1:nωₙ
+for i =3:nωₙ  
   p = plot()
   A_mod_amp_re = real.(Added_mass_mod_amp_dry[:,i])
   A_mod_amp_im = imag.(Added_mass_mod_amp_dry[:,i]) * ω_range[i]
@@ -487,12 +496,13 @@ for i =1:nωₙ
   
   bottom_lim = minimum(vcat(A_mod_amp_re, A_mod_amp_im, M_mod_amp_re, S_mod_amp_re))
   upper_lim  = maximum(vcat(A_mod_amp_re, A_mod_amp_im, M_mod_amp_re, S_mod_amp_re))
-  ylims_common = (bottom_lim-0.01*upper_lim, (1+0.01)*upper_lim)  
+  # ylims_common = (bottom_lim-0.01*upper_lim, (1+0.01)*upper_lim)  
+  ylims_common = (bottom_lim-0.01*upper_lim, (1+0.4)*upper_lim)
 
   plot!(ω_range, A_mod_amp_re, label="Added Mass contribution", line=(1.5, :blue), marker=(2, :blue))
   plot!(ω_range, M_mod_amp_re, label="Mass contribution - real part", line=(1.5, :magenta))
   plot!(ω_range, S_mod_amp_re, label="Mass contribution - Secondary", line=(1.5, :green))
-  plot!([NaN], [NaN], label="Added Damping contribution", line=(1.5, :orange), marker=(2, :orange), legend=:topright)
+  plot!([NaN], [NaN], label="Added Damping contribution", line=(1.5, :orange), marker=(2, :orange), legend=:best)
   ylims!(p, ylims_common)
   title!("Added Mass and Damping Contribution - Dry Modes
   Mode $i", titlefontsize=12)
@@ -507,7 +517,7 @@ for i =1:nωₙ
   savefig(p, plotdir*"AddedMassContribution_Dry_Mode$i.png")
 end
 
-for i =1:nωₙ
+for i = 1:nωₙ
   p = plot()
   A_mod_amp_re = real.(Added_mass_mod_amp_wet[:,i])
   A_mod_amp_im = imag.(Added_mass_mod_amp_wet[:,i]) * ω_range[i]
@@ -516,12 +526,13 @@ for i =1:nωₙ
   
   bottom_lim = minimum(vcat(A_mod_amp_re, A_mod_amp_im, M_mod_amp_re, S_mod_amp_re))
   upper_lim  = maximum(vcat(A_mod_amp_re, A_mod_amp_im, M_mod_amp_re, S_mod_amp_re))
-  ylims_common = (bottom_lim-0.01*upper_lim, (1+0.01)*upper_lim)  
+  # ylims_common = (bottom_lim-0.01*upper_lim, (1+0.01)*upper_lim)  
+  ylims_common = (bottom_lim-0.01*upper_lim, (1+0.20)*upper_lim)  
 
   plot!(ω_range, A_mod_amp_re, label="Added Mass contribution", line=(1.5, :blue), marker=(2, :blue))
   plot!(ω_range, M_mod_amp_re, label="Mass contribution - real part", line=(1.5, :magenta))
   plot!(ω_range, S_mod_amp_re, label="Mass contribution - Secondary", line=(1.5, :green))
-  plot!([NaN], [NaN], label="Added Damping contribution", line=(1.5, :orange), marker=(2, :orange), legend=:topright)
+  plot!([NaN], [NaN], label="Added Damping contribution", line=(1.5, :orange), marker=(2, :orange), legend=:best)
   ylims!(p, ylims_common)
   title!("Added Mass and Damping Contribution - Wet Modes
   Mode $i", titlefontsize=12)
@@ -538,4 +549,58 @@ end
 
 # --------------------End--------------------
 
+# -------------------Start-------------------
+for i =1:nωₙ
+# for i =8:nωₙ
+  p = plot()
+  F_mod_RAO_re = real.(Force_mod_RAO_dry[:,i])./κ₀
+  F_mod_RAO_im = imag.(Force_mod_RAO_dry[:,i])./κ₀
+  
+  bottom_lim = minimum(vcat(F_mod_RAO_re, F_mod_RAO_im))
+  upper_lim  = maximum(vcat(F_mod_RAO_re, F_mod_RAO_im))
+  # ylims_common = (bottom_lim-0.01*upper_lim, (1+0.01)*upper_lim)  
+  ylims_common = (bottom_lim-0.01*upper_lim, (1+0.2)*upper_lim)
 
+  plot!(ω_range, F_mod_RAO_re, label="Modal force RAO - real part", line=(1.5, :blue), marker=(2, :blue))
+  plot!([NaN], [NaN], label="Modal force RAO - imaginary part", line=(1.5, :orange), marker=(2, :orange), legend=:best)
+  ylims!(p, ylims_common)
+  title!("Modal Force RAO - Dry Modes
+  Mode $i", titlefontsize=12)
+  xlabel!("Wave frequency ω (rad/s)", labelfontsize=10)
+  ylabel!("Modal Force RAO, F/κ₀ (N/m)", labelfontsize=10)
+  # p2 = twinx(p)
+  plot!(p, ω_range, F_mod_RAO_im, label="", line=(1.5,:orange), marker=(2, :orange))
+  # plot!(p2, ylims=ylims_common, ylabel="Modal Force RAO, F/κ₀ - imaginary part (N/m)",
+  #       legend=false, labelfontsize=10, grid=false)
+  plot!(p, xgrid=true, ygrid=true)
+  display(p)
+  savefig(p, plotdir*"Modal_Force_Dry_Mode$i.png")
+end
+
+for i =1:nωₙ
+# for i =8:nωₙ
+  p = plot()
+  F_mod_RAO_re = real.(Force_mod_RAO_wet[:,i])./κ₀
+  F_mod_RAO_im = imag.(Force_mod_RAO_wet[:,i])./κ₀
+  
+  bottom_lim = minimum(vcat(F_mod_RAO_re, F_mod_RAO_im))
+  upper_lim  = maximum(vcat(F_mod_RAO_re, F_mod_RAO_im))
+  # ylims_common = (bottom_lim-0.01*upper_lim, (1+0.01)*upper_lim)  
+  ylims_common = (bottom_lim-0.01*upper_lim, (1+0.2)*upper_lim)
+
+  plot!(ω_range, F_mod_RAO_re, label="Modal force RAO - real part", line=(1.5, :blue), marker=(2, :blue))
+  plot!([NaN], [NaN], label="Modal force RAO - imaginary part", line=(1.5, :orange), marker=(2, :orange), legend=:best)
+  ylims!(p, ylims_common)
+  title!("Modal Force RAO - Wet Modes
+  Mode $i", titlefontsize=12)
+  xlabel!("Wave frequency ω (rad/s)", labelfontsize=10)
+  ylabel!("Modal Force RAO, F/κ₀ (N/m)", labelfontsize=10)
+  # p2 = twinx(p)
+  plot!(p, ω_range, F_mod_RAO_im, label="", line=(1.5,:orange), marker=(2, :orange))
+  # plot!(p2, ylims=ylims_common, ylabel="Modal Force RAO, F/κ₀ - imaginary part (N/m)",
+  #       legend=false, labelfontsize=10, grid=false)
+  plot!(p, xgrid=true, ygrid=true)
+  display(p)
+  savefig(p, plotdir*"Modal_Force_Wet_Mode$i.png")
+end
+# --------------------End--------------------
